@@ -23,10 +23,13 @@ export type HtmlConfig = z.infer<typeof config>;
 export default defineSlideType({
   id: 'html',
   name: 'HTML',
-  description: 'Freies HTML/CSS/JS mit Animationen, isoliert in einer Sandbox.',
+  description: 'Freies HTML/CSS/JS mit Animationen, isoliert in einer Sandbox. Ein Hintergrund (auch Video) liegt unter dem HTML.',
   category: 'content',
   config,
-  backgrounds: false,
+  // Below the transparent iframe. A video background is played by the player
+  // itself (per-display 720p variant), not inside the iframe, where 1080p
+  // video stutters on the Airtame.
+  backgrounds: ['color', 'image', 'video'],
   // Arbitrary code: only admins may create or change it.
   editRole: 'admin',
 });
