@@ -134,6 +134,7 @@ function displayDetails(d: any, t: ToolContext) {
     showProgress: d.showProgress,
     soundAllowed: d.soundAllowed,
     videoQuality: d.videoQuality,
+    controllable: d.controllable,
     networks: d.networks,
     device: d.device ? { ip: d.device.ip, since: utcToLocal(d.device.since, t.ctx.timeZone) } : null,
     ...(d.wall ? { wall: d.wall } : {}),
@@ -532,6 +533,7 @@ end null = ohne Ende (nur ohne Wiederholung). Bei Wiederholung ist end das Ende 
       showProgress: z.boolean().optional().describe('Fortschrittsbalken der Folie'),
       soundAllowed: z.boolean().optional(),
       videoQuality: z.enum(['main', 'sd']).optional().describe('main = 1080p, sd = 720p'),
+      controllable: z.boolean().optional().describe('Bedienbar: Pfeiltasten blättern, Leertaste hält an und spielt weiter'),
       networks: z.string().max(2000).optional(),
     }),
     run: async ({ id, ...changes }, t) => {

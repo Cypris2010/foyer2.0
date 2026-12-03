@@ -30,7 +30,7 @@ export interface ManifestSlide {
 export interface Manifest {
   version: string;
   generatedAt: string;
-  display: { id: string; name: string; showProgress: boolean; orientation: string; soundAllowed?: boolean };
+  display: { id: string; name: string; showProgress: boolean; orientation: string; soundAllowed?: boolean; controllable?: boolean };
   channel: { id: string; name: string; transition: 'fade' | 'slide' | 'none' } | null;
   slides: ManifestSlide[];
   nextChange: string | null;

@@ -211,6 +211,8 @@ const migrations: Array<string | ((db: DatabaseSync) => void)> = [
     PRIMARY KEY (entity, wp_id)
   );
   `,
+  // Controllable displays: arrow keys page through the slides, space holds and resumes (player ticker.ts).
+  `ALTER TABLE displays ADD COLUMN controllable INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export type Db = DatabaseSync;

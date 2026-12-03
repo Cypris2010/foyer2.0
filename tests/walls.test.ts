@@ -31,7 +31,11 @@ describe('Display-Wand', () => {
     const { app, admin, token, wallId, second, cells, manifestOf } = await wallSetup();
     // Die Wand zeigt den Channel, das Display selbst hat keinen mehr.
     await app.request(`/api/displays/${wallId}`, json('PATCH', { defaultChannelId: 'ch1', wallBezel: 40, soundAllowed: true }, admin));
-    await app.request('/api/displays/d1', json('PATCH', { defaultChannelId: null }, admin));
+    // Bedienbar (Pfeiltasten) gilt nur für ein einzelnes Display, nicht in der Wand.
+    await app.request('/api/displays/d1', json('PATCH', { defaultChannelId: null, controllable: true }, admin));
+    expect((await manifestOf(token)).display.controllable).toBe(true);
+    const listed = await (await app.request('/api/displays', { headers: { cookie: admin } })).json();
+    expect(listed.find((d: any) => d.id === 'd1').controllable).toBe(true);
     expect((await cells([['d1', 0, 0], [second.id, 0, 1]])).status).toBe(200);
 
     const left = await manifestOf(token);
@@ -43,6 +47,7 @@ describe('Display-Wand', () => {
     // Ton nur auf dem ersten Bildschirm, sonst Echo.
     expect(left.display.soundAllowed).toBe(true);
     expect(right.display.soundAllowed).toBe(false);
+    expect(left.display.controllable).toBe(false);
   });
 
   it('stapelt Folien: jedes Display kennt seinen Platz, leere Felder zählen nicht', async () => {

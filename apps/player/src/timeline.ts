@@ -11,7 +11,7 @@ export interface Slot {
 
 const MIN_SLOT_MS = 1000;
 
-const slotMs = (seconds: number) => Math.max(MIN_SLOT_MS, Math.round(seconds * 1000));
+export const slotMs = (seconds: number) => Math.max(MIN_SLOT_MS, Math.round(seconds * 1000));
 
 /** The slot at clock time t, or null without slides. */
 export function slotAt(durations: number[], t: number): Slot | null {
@@ -24,6 +24,17 @@ export function slotAt(durations: number[], t: number): Slot | null {
     if (t < end) return { index, start, end };
     start = end;
   }
+}
+
+/**
+ * How far to move the clock so that the slot of slide `index` begins at clock
+ * time t (controllable displays: playing on from a slide someone chose).
+ */
+export function offsetToStart(durations: number[], index: number, t: number): number {
+  const lengths = durations.map(slotMs);
+  const total = lengths.reduce((sum, ms) => sum + ms, 0);
+  const before = lengths.slice(0, index).reduce((sum, ms) => sum + ms, 0);
+  return before - (((t % total) + total) % total);
 }
 
 // Within this, a video counts as on time; beyond SEEK_S it jumps instead of

@@ -14,6 +14,8 @@ export interface Display {
   showProgress: boolean;
   soundAllowed: boolean;
   videoQuality: 'main' | 'sd';
+  /** Arrow keys page through the slides, space holds and resumes. */
+  controllable: boolean;
   orientation: 'landscape' | 'portrait';
   networks: string;
   lastSeenAt: number | null;

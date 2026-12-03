@@ -311,6 +311,12 @@ function ScreenSettings({ display, displays, channels, user, onChanged, onReveal
         Ton erlaubt (Videofolien mit „Mit Ton“ spielen hier hörbar)
       </label>
       <VideoQualitySelect display={display} patch={patch} />
+      {!wall && (
+        <label className="field field--check">
+          <input type="checkbox" checked={display.controllable} onChange={(e) => patch({ controllable: e.target.checked })} />
+          Bedienbar (Pfeiltasten blättern, Leertaste hält an und spielt weiter; nach 10 Minuten ohne Taste läuft es wieder automatisch)
+        </label>
+      )}
       {can(user, 'admin') && (
         <>
           <label className="field">

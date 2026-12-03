@@ -4,7 +4,7 @@ import type { PlayerContext, SlideInstance } from '@foyer/slide-sdk';
 import { renderers } from './registry.ts';
 import type { Manifest, ManifestSlide } from './types.ts';
 import { mountBackground, type BackgroundControl } from './background.ts';
-import { keepVideosOnClock, seekVideos, slotAt, type Slot } from './timeline.ts';
+import { keepVideosOnClock, offsetToStart, seekVideos, slotAt, slotMs, type Slot } from './timeline.ts';
 import type { Stack } from './wall.ts';
 
 const TRANSITION_MS = 1500;
@@ -20,6 +20,8 @@ const PREPARE_NEXT_MS = TRANSITION_MS;
 const RENEW_MS = 5 * 60_000;
 // Built this recently (slide just started): no need to rebuild it yet.
 const RENEW_MIN_AGE_MS = 60_000;
+// Controllable displays: this long without a key, they go back to the channel's timeline.
+const CONTROL_RETURN_MS = 10 * 60_000;
 
 interface Mounted {
   key: string;
@@ -50,6 +52,8 @@ const dataHash = (slide: ManifestSlide) => hash(JSON.stringify(slide.data ?? nul
 export interface TickerHooks {
   onError(message: string): void;
   onSlideChange(slide: ManifestSlide | null): void;
+  /** Controllable displays: held by a key (true) or playing again (false). */
+  onHoldChange?(held: boolean): void;
 }
 
 export class Ticker {
@@ -70,17 +74,24 @@ export class Ticker {
   private following = false;
   /** Screen of a stack wall: shows the slide `position` places behind the timeline. */
   private stack: Stack | null = null;
+  /** Controllable display: a key stopped the slide; nothing changes until the next key. */
+  private held = false;
+  /** Controllable display: ms the timeline runs ahead of the clock since someone played on from a slide. */
+  private offset = 0;
+  private returnTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly stage: HTMLElement;
   private readonly progress: HTMLElement;
   private readonly hooks: TickerHooks;
   /** Epoch ms that decide the timeline (displays: the server's clock, clock.ts). */
-  private readonly clock: () => number;
+  private readonly baseClock: () => number;
+  /** The timeline's time: the clock, moved on a controllable display that played on from a chosen slide. */
+  private readonly clock = () => this.baseClock() + this.offset;
 
   constructor(stage: HTMLElement, progress: HTMLElement, hooks: TickerHooks, clock: () => number = Date.now) {
     this.stage = stage;
     this.progress = progress;
     this.hooks = hooks;
-    this.clock = clock;
+    this.baseClock = clock;
     this.scheduleRenew();
   }
 
@@ -122,6 +133,8 @@ export class Ticker {
       this.schedule();
     } else {
       this.pending = manifest;
+      // Switched off in the admin while held or played on: back to the timeline now.
+      if (!manifest.display.controllable && (this.held || this.offset)) return this.rejoin();
       // New data (refreshSeconds) shows right away, not only at the next slide.
       for (const slide of manifest.slides) {
         // A slide whose data failed has none to show: keep what is on screen.
@@ -155,6 +168,98 @@ export class Ticker {
     return true;
   }
 
+  /** Keys page through the slides (manifest of a controllable display, never a wall). */
+  get controllable(): boolean {
+    // The setting counts at once, not only from the next slide on.
+    return (this.pending ?? this.manifest)?.display.controllable === true && !this.stack && !this.following;
+  }
+
+  get isHeld(): boolean {
+    return this.held;
+  }
+
+  /**
+   * Controllable display: shows the next (1) or previous (-1) slide and holds it
+   * until the next key. Without a key for CONTROL_RETURN_MS it rejoins the channel.
+   */
+  step(delta: 1 | -1) {
+    if (!this.controllable || !this.current) return;
+    const currentId = this.current.slide.id;
+    if (this.pending) this.apply(this.pending);
+    const count = this.slides.length;
+    if (!count) return this.idle();
+    const at = this.slides.findIndex((slide) => slide.id === currentId);
+    const index = ((((at < 0 ? this.index : at) + delta) % count) + count) % count;
+    this.hold();
+    this.index = index;
+    this.show(this.slides[index], this.clock());
+  }
+
+  /** Controllable display: space holds the slide on screen, or plays on from it. */
+  togglePause() {
+    if (!this.controllable || !this.current) return;
+    if (this.held) this.playOn();
+    else this.hold();
+  }
+
+  private hold() {
+    clearTimeout(this.timer);
+    this.slot = null;
+    this.stopVideoSync();
+    this.stopVideoSync = () => {};
+    // Nothing runs out while held: no bar (the player shows a pause sign instead).
+    this.progress.hidden = true;
+    this.armReturn();
+    if (this.held) return;
+    this.held = true;
+    this.hooks.onHoldChange?.(true);
+  }
+
+  /** Plays on from the slide on screen: it gets its full time, then the next one follows. */
+  private playOn() {
+    if (!this.current) return;
+    const currentId = this.current.slide.id;
+    if (this.pending) this.apply(this.pending);
+    const index = this.slides.findIndex((slide) => slide.id === currentId);
+    this.held = false;
+    this.hooks.onHoldChange?.(false);
+    this.armReturn();
+    // The slide left the channel meanwhile: back to the timeline.
+    if (index < 0) {
+      this.slot = null;
+      return this.schedule();
+    }
+    const now = this.baseClock();
+    this.offset = offsetToStart(this.durations(), index, now);
+    const start = now + this.offset;
+    const end = start + slotMs(this.slides[index].duration);
+    this.index = index;
+    this.slot = { index, start, end };
+    this.startedAt = start;
+    this.progress.hidden = !this.manifest?.display.showProgress;
+    this.startProgress((end - start) / 1000);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(this.schedule, end - start);
+  }
+
+  private armReturn() {
+    clearTimeout(this.returnTimer);
+    this.returnTimer = setTimeout(this.rejoin, CONTROL_RETURN_MS);
+  }
+
+  /** Back to the channel's timeline, in step with the other displays. */
+  private rejoin = () => {
+    clearTimeout(this.returnTimer);
+    const wasHeld = this.held;
+    if (!wasHeld && !this.offset) return;
+    this.held = false;
+    this.offset = 0;
+    if (wasHeld) this.hooks.onHoldChange?.(false);
+    if (this.manifest) this.progress.hidden = !this.manifest.display.showProgress;
+    this.slot = null;
+    this.resync();
+  };
+
   /** Stops playback and forgets the manifest (display busy, released or not allowed). */
   clear() {
     this.manifest = null;
@@ -172,7 +277,7 @@ export class Ticker {
 
   /** The clock moved (first contact with the server): show what it says now. */
   resync() {
-    if (this.following || !this.manifest) return;
+    if (this.following || this.held || !this.manifest) return;
     const slot = slotAt(this.durations(), this.clock());
     if (slot && !this.pending && this.current && this.current.slide.id === this.slides[this.slideIndex(slot)]?.id) {
       // Same slide on screen: only its end moves, nothing restarts.
@@ -194,7 +299,7 @@ export class Ticker {
       return !slide.error && renderers.has(slide.type);
     });
     this.applyTransition(manifest);
-    this.progress.hidden = !manifest.display.showProgress;
+    this.progress.hidden = !manifest.display.showProgress || this.held;
   }
 
   // A stack moves its slides on to the next screen, whatever the channel says.
@@ -215,7 +320,7 @@ export class Ticker {
   /** Shows the slide the timeline has for now and waits for the end of its slot. */
   private schedule = () => {
     clearTimeout(this.timer);
-    if (this.following) return;
+    if (this.following || this.held) return;
     const now = this.clock();
     // Woken early (timer jitter) or a slide that came early via done(): its slot holds.
     if (this.current && this.slot && now < this.slot.end - 1) {
@@ -378,7 +483,7 @@ export class Ticker {
       // While following, only the real display decides when a slide ends; in a
       // stack only the timeline, or one screen would move on without the others.
       done: () => {
-        if (this.current?.key === key && !this.following && !this.stack) this.finishEarly();
+        if (this.current?.key === key && !this.following && !this.stack && !this.held) this.finishEarly();
       },
       reportError: (error) => this.hooks.onError(`${slide.title}: ${String((error as Error)?.message ?? error)}`),
     };
@@ -428,6 +533,10 @@ export class Ticker {
 
   private idle() {
     clearTimeout(this.timer);
+    clearTimeout(this.returnTimer);
+    if (this.held) this.hooks.onHoldChange?.(false);
+    this.held = false;
+    this.offset = 0;
     clearTimeout(this.prepareTimer);
     this.stopVideoSync();
     this.stopVideoSync = () => {};

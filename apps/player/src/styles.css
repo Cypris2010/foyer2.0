@@ -117,6 +117,26 @@ html, body {
 }
 .foyer-badge[hidden] { display: none; }
 
+/* Controllable display held by a key: a pause sign where the progress bar would run. */
+.foyer-held {
+  position: fixed;
+  right: 2vmin; bottom: 2vmin;
+  z-index: 9;
+  width: 6vmin; height: 6vmin;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.6);
+}
+.foyer-held::before, .foyer-held::after {
+  content: '';
+  position: absolute;
+  top: 1.8vmin; bottom: 1.8vmin;
+  width: 0.8vmin;
+  background: #fff;
+}
+.foyer-held::before { left: 2.1vmin; }
+.foyer-held::after { right: 2.1vmin; }
+.foyer-held[hidden] { display: none; }
+
 /* Slide backgrounds (background.ts): below the slide content. The slide is
    isolated so z-index -1 stays inside it, whatever the renderer positions. */
 .foyer-slide.has-bg { isolation: isolate; }

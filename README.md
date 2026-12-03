@@ -192,6 +192,8 @@ Eine Wand hat zwei Modi:
 
 Ton spielt nur ein Display, sonst gibt es Echo: im großen Bild das Display oben links, im Stapel das erste. Dazu muss bei der Wand „Ton erlaubt“ an sein.
 
+**Bedienbare Displays:** Mit dem Haken „Bedienbar“ in den Einstellungen eines Displays (nicht bei Wänden) lässt es sich per Tastatur oder Presenter steuern. Pfeil rechts/unten und Bild ab zeigen die nächste Folie, Pfeil links/oben und Bild auf die vorige; die Folie bleibt dann stehen (Pausezeichen unten rechts statt Fortschrittsbalken). Die Leertaste hält die laufende Folie an und lässt sie wieder weiterlaufen: Die Folie bekommt dann ihre volle Zeit, danach geht es in der Reihenfolge des Channels weiter. Nach 10 Minuten ohne Tastendruck kehrt das Display in den gemeinsamen Takt zurück. Die Live-Vorschau im Admin zeigt die gewählte Folie mit an.
+
 **Testbilder** startet man im Admin mit „Testbild“ an einem Display oder einer Wand und schaltet sie von Hand durch: Gitter (Ausrichtung, Rahmenausgleich), Rand und Pixel (abgeschnittener Rand, Skalierung), Vollflächen in Weiß, Schwarz, Rot, Grün, Blau (Pixelfehler, gleiche Farbe aller Bildschirme), Farbbalken und Graustufen, Bewegung mit Serverzeit-Zähler (Synchronität per Handyfoto) und Info (Auflösung, Player-Version, Uhrabweichung). Nach 10 Minuten endet der Testmodus von selbst.
 
 ### WebUntis: Raumanzeige und Lehrkräfte-Dashboard

@@ -19,6 +19,7 @@ export interface DisplayRow {
   networks: string;
   sound_allowed: number;
   video_quality: VideoQuality;
+  controllable: number;
   kind: 'screen' | 'wall';
   wall_rows: number | null;
   wall_cols: number | null;
@@ -31,7 +32,7 @@ export interface DisplayRow {
 
 /** Columns of DisplayRow, for SELECTs. */
 export const DISPLAY_COLUMNS =
-  'id, name, default_channel_id, show_progress, sound_allowed, video_quality, orientation, networks, kind, wall_rows, wall_cols, wall_bezel, wall_mode, wall_id, wall_row, wall_col';
+  'id, name, default_channel_id, show_progress, sound_allowed, video_quality, controllable, orientation, networks, kind, wall_rows, wall_cols, wall_bezel, wall_mode, wall_id, wall_row, wall_col';
 
 /** Where a display sits in its wall; the player shows only that part (wall.ts). */
 export interface ManifestWall {
@@ -96,7 +97,7 @@ export interface ManifestSlide {
 export interface Manifest {
   version: string;
   generatedAt: string;
-  display: { id: string; name: string; showProgress: boolean; orientation: string; soundAllowed: boolean };
+  display: { id: string; name: string; showProgress: boolean; orientation: string; soundAllowed: boolean; controllable?: boolean };
   channel: { id: string; name: string; transition: string } | null;
   slides: ManifestSlide[];
   /** When the content changes next (calendar); the player re-fetches then. */
@@ -371,6 +372,8 @@ export async function buildManifest(ctx: AppContext, screen: DisplayRow, opts: {
       // a stack from the screen that shows the new slide.
       soundAllowed:
         !opts.preview && display.sound_allowed === 1 && (!wall || (wall.mode === 'stack' ? wall.position === 0 : wall.row === 0 && wall.col === 0)),
+      // Keys page through the slides (not in previews, not on wall screens: they change together).
+      controllable: !opts.preview && !wall && display.kind === 'screen' && display.controllable === 1,
     },
     channel: lead ? { id: lead.id, name: channels.map((c) => c.name).join(' + '), transition: lead.transition } : null,
     slides,

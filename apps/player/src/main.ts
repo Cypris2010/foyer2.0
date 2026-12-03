@@ -34,6 +34,23 @@ const stage = document.getElementById('stage')!;
 const progress = document.getElementById('progress')!;
 const overlay = document.getElementById('overlay')!;
 const badge = document.getElementById('badge')!;
+const heldSign = document.getElementById('held');
+
+// Controllable displays (presenter remotes send arrows or page keys too).
+const CONTROL_KEYS: Record<string, 'next' | 'previous' | 'toggle'> = {
+  ArrowRight: 'next',
+  ArrowDown: 'next',
+  PageDown: 'next',
+  Right: 'next',
+  Down: 'next',
+  ArrowLeft: 'previous',
+  ArrowUp: 'previous',
+  PageUp: 'previous',
+  Left: 'previous',
+  Up: 'previous',
+  ' ': 'toggle',
+  Spacebar: 'toggle',
+};
 
 function showOverlay(text: string, ms?: number) {
   overlay.textContent = text;
@@ -90,6 +107,9 @@ if (!endpoints) {
       if (update.due) return reloadScreen();
       if (endpoints.mode === 'display' && onAirtame && Date.now() - pageStart >= AIRTAME_RELOAD_MS) return reloadScreen();
       reportNowPlaying();
+    },
+    onHoldChange: (held) => {
+      if (heldSign) heldSign.hidden = !held;
     },
   }, now);
   if (clock) clock.onShift = () => ticker.resync();
@@ -271,5 +291,15 @@ if (!endpoints) {
     setInterval(heartbeat, HEARTBEAT_MS);
     setInterval(syncClock, HEARTBEAT_MS);
     setTimeout(reloadScreen, onAirtame ? AIRTAME_RELOAD_LATEST_MS : FULL_RELOAD_MS);
+
+    // Controllable display (setting in the admin): arrows page, space holds and plays on.
+    addEventListener('keydown', (event) => {
+      const action = CONTROL_KEYS[event.key];
+      if (!action || !ticker.controllable || event.altKey || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      if (action === 'toggle') ticker.togglePause();
+      else ticker.step(action === 'next' ? 1 : -1);
+    });
   }
 }

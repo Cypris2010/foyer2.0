@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bufferedAhead, catchUpRate, keepVideosOnClock, slotAt, videoTarget } from '../apps/player/src/timeline.ts';
+import { bufferedAhead, catchUpRate, keepVideosOnClock, offsetToStart, slotAt, videoTarget } from '../apps/player/src/timeline.ts';
 import { bestOffset } from '../apps/player/src/clock.ts';
 
 describe('Fester Zeitplan', () => {
@@ -12,6 +12,15 @@ describe('Fester Zeitplan', () => {
     expect(slotAt(durations, loop + 10_000)).toEqual({ index: 1, start: loop + 10_000, end: loop + 15_000 });
     expect(slotAt(durations, loop + 29_000)).toEqual({ index: 2, start: loop + 15_000, end: loop + 30_000 });
     expect(slotAt(durations, loop + 30_000)?.index).toBe(0);
+  });
+
+  it('verschiebt die Uhr so, dass eine gewählte Folie jetzt beginnt (bedienbares Display)', () => {
+    for (const t of [loop + 1, loop + 12_345.678, loop + 86_400_000 + 17_000]) {
+      for (const index of [0, 1, 2]) {
+        const shifted = t + offsetToStart(durations, index, t);
+        expect(slotAt(durations, shifted)).toEqual({ index, start: shifted, end: shifted + durations[index] * 1000 });
+      }
+    }
   });
 
   it('zeigt auf zwei Displays mit derselben Uhr dieselbe Folie', () => {
