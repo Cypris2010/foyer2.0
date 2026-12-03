@@ -52,13 +52,15 @@ function styleSafe(code: string): string {
   return code.replace(/<\/style/gi, '<\\/style');
 }
 
-export function buildCsp(allowExternal: boolean): string {
+export function buildCsp(allowExternal: boolean, origin?: string): string {
   const external = allowExternal ? ' https:' : '';
+  // Safari matches 'self' against nothing in a sandboxed iframe: name the server too.
+  const server = origin && /^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin) ? ` ${origin}` : '';
   return [
     "default-src 'none'",
     // 'self': files from the media library ({{media:<id>}}, signed /media URLs).
-    `img-src 'self' data: blob:${external}`,
-    `media-src 'self' data: blob:${external}`,
+    `img-src 'self'${server} data: blob:${external}`,
+    `media-src 'self'${server} data: blob:${external}`,
     `font-src data:${external}`,
     `style-src 'unsafe-inline'${external}`,
     `script-src 'unsafe-inline'${external}`,
@@ -69,12 +71,12 @@ export function buildCsp(allowExternal: boolean): string {
   ].join('; ');
 }
 
-export function buildDocument(config: HtmlConfig, ctx: PlaceholderContext, mediaUrl: (id: string) => string | null = () => null): SlideDocument {
+export function buildDocument(config: HtmlConfig, ctx: PlaceholderContext, mediaUrl: (id: string) => string | null = () => null, origin?: string): SlideDocument {
   const values = { ...parseVariables(config.variables), ...(ctx.values ?? {}) };
   const media = (text: string) => fillMediaPlaceholders(text, mediaUrl);
   const html = fillPlaceholders(media(config.html), { ...ctx, values });
   return {
-    csp: buildCsp(config.allowExternal),
+    csp: buildCsp(config.allowExternal, origin),
     html: `<!doctype html>
 <html><head><meta charset="utf-8">
 <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}</style>

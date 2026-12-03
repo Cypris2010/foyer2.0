@@ -86,6 +86,12 @@ export interface DocumentContext extends Omit<ServerContext, 'untisApi'> {
   displayName: string;
   /** URL of a media library file for {{media:<id>}}; null when it is missing or not ready. */
   mediaUrl?: (id: string) => string | null;
+  /**
+   * Public origin of the server (e.g. https://foyer.example.org). Safari matches
+   * CSP 'self' against nothing in a sandboxed (origin-less) iframe, so media
+   * sources must name it explicitly.
+   */
+  origin?: string;
 }
 
 export interface SlideServer<C = unknown, D = unknown> {

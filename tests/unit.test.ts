@@ -94,6 +94,14 @@ describe('HTML-Folie', () => {
     const config = htmlConfig.parse({ allowExternal: true });
     expect(buildDocument(config, { locale: 'de-DE', timeZone: 'Europe/Berlin', displayName: '' }).csp).toContain("img-src 'self' data: blob: https:");
   });
+
+  it('nennt den Server für Medien ausdrücklich (Safari: self passt in der Sandbox nicht)', () => {
+    const config = htmlConfig.parse({});
+    const ctx = { locale: 'de-DE', timeZone: 'Europe/Berlin', displayName: '' };
+    expect(buildDocument(config, ctx, undefined, 'https://foyer.example.org').csp).toContain("media-src 'self' https://foyer.example.org data:");
+    // Nothing odd from a forged header ends up in the policy.
+    expect(buildDocument(config, ctx, undefined, "https://x; script-src *").csp).toContain("img-src 'self' data:");
+  });
 });
 
 describe('Ereignisse an Displays', () => {

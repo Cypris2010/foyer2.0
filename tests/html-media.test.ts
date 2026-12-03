@@ -40,6 +40,9 @@ describe('Medien in HTML-Folien', () => {
     expect(new Set(urls).size).toBe(1);
     expect(urls[0]).toMatch(new RegExp(`^/media/${FILE}\\?s=`));
     expect(doc.headers.get('content-security-policy')).toContain("img-src 'self'");
+    // Safari matches 'self' against nothing in the sandbox: the server's origin is named too.
+    const behindProxy = await app.request(slide.documentUrl, { headers: { 'x-forwarded-proto': 'https', 'x-forwarded-host': 'foyer.example.org' } });
+    expect(behindProxy.headers.get('content-security-policy')).toContain("img-src 'self' https://foyer.example.org data:");
     // The sandbox sends no cookie: from outside the school network only the signature counts.
     expect((await app.request(urls[0], { headers: { 'x-test-remote': '8.8.8.8' } })).status).toBe(200);
     expect((await app.request(`/media/${FILE}?s=falsch`, { headers: { 'x-test-remote': '8.8.8.8' } })).status).toBe(403);

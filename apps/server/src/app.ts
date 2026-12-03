@@ -877,6 +877,7 @@ export function createApp(ctx: AppContext, options: AppOptions = {}) {
       locale: ctx.locale,
       timeZone: ctx.timeZone,
       mediaUrl: (mediaId) => signedMediaUrl(ctx, mediaId),
+      origin: `${c.req.header('x-forwarded-proto') ?? new URL(c.req.url).protocol.replace(':', '')}://${c.req.header('x-forwarded-host') ?? c.req.header('host') ?? new URL(c.req.url).host}`,
     });
     c.header('Content-Security-Policy', doc.csp);
     c.header('Cache-Control', 'no-store');
